@@ -22,6 +22,8 @@ import Network.Socket (Socket)
 import qualified Network.Socket as S
 import Network.Socket.ByteString (recv,sendAll)
 import qualified Data.ByteString as B
+import Data.Primitive.ByteArray
+import GHC.Exts (RealWorld)
 
 openTcpListener :: String -> Int -> IO Socket
 openTcpListener hostName portNumber = do
@@ -46,15 +48,18 @@ data TcpState = TcpState{
   unixSocket::Socket,
   payload :: B.ByteString,
   connectionLimit :: Int,
-  connectionCounter :: TVar Int
+  connectionCounter :: TVar Int,
+  tape :: MutableByteArray RealWorld
+  
   }
 
 
 openResourceOnly::String -> Int -> IO TcpState
 openResourceOnly hostName port = do
   sock <- openTcpListener  hostName port
-  cc <- newTVarIO 0 
-  return TcpState{socket = undefined, payload="", listeningSocket=sock, connectionLimit=2, connectionCounter =  cc}
+  cc <- newTVarIO 0
+  c_tape <- newByteArray  2048
+  return TcpState{socket = undefined, payload="", listeningSocket=sock, connectionLimit=2, connectionCounter =  cc, tape = c_tape }
 
 openResourceExtra::String -> Int ->(FilePath -> IO Socket)-> FilePath ->  IO TcpState
 openResourceExtra hostName port openAnotherSocekt  filePath= do

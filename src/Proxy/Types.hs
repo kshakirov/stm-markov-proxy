@@ -4,7 +4,7 @@ import qualified Data.ByteString as B
 import Data.Word
 
 data ParserStatus
-  = Method
+  = Method 
   |URI
   |Version
   |Error
@@ -16,6 +16,9 @@ data ParserStatus
   |ExpectFinalCLRF
   deriving (Show, Eq)
 
+encodeParserStatus :: ParserStatus -> Word8
+encodeParserStatus Method = 0
+encodeParserStatus _ = 1 
 
 data RewriteType
   = RewriteMethod

@@ -153,6 +153,29 @@ Decision
     └── Late Decision  → selective parsing / bounded buffering
 ```
 
+## Композиция и построение
+
+### Specialized Application Proxy Automaton
+
+Программа proxy, построенная из выбранных примитивов под требования
+конкретного приложения. См. [[Specialized Application Proxy Automaton]].
+
+### Automaton Composition
+
+Соединение шагов по согласованным входам, выходам и эффектам.
+Текущая compose пробрасывает Left, iter повторяет шаг при Right.
+См. [[Automaton Composition]].
+
+### Iteration
+
+Повторение шага с передачей следующего состояния до результата завершения.
+Явная функция iter не гарантирует завершение произвольного шага.
+
+### Build Scenario
+
+Описание сборки в scenarios/*.json: имя результата, поддержанная композиция,
+компоненты и параметры генерации. Пока не полная Application Model.
+
 ## Источник первой редакции
 
 Первая группа терминов выделена в GitHub Issue

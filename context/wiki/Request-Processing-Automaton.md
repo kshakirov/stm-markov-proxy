@@ -1,5 +1,8 @@
 # Request Processing Automaton
 
+> Ранняя модель с полным буфером и Offset Table. Это не точное описание
+> нынешнего распознавания и не транспортный MZLS proxy. См. [[HTTP Pipeline]], [[Transport Layer]].
+
 ## Назначение
 
 **Request Processing Automaton** — внешний операционный автомат подготовки

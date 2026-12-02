@@ -1,5 +1,8 @@
 # Handler Lifecycle — First Approach
 
+> Сохранённая первая модель HTTP-handler. Текущий транспортный опыт с двумя
+> Iter, владением ресурсами и STM-лимитом: [[Transport Layer]], [[Automaton Composition]].
+
 ## Status
 
 First architectural approximation.

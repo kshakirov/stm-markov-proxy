@@ -1,11 +1,14 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Proxy.Rewrite where
 
-import qualified Data.ByteString as B 
+import qualified Data.ByteString as B
+import Data.Primitive.ByteArray
 import Data.Word
 import Proxy.Types
 import Proxy.Markov
 import Proxy.Wirth
+import Proxy.Transport.TcpInput (TcpState (payload , tape))
+import Proxy.Tape(writeParserState, readParserState, writeParserStatus, writeRequestStreamAutomatonStatus, parserStateSize)
 
 
 extractURI ::   ParserState -> Maybe B.ByteString
@@ -35,6 +38,29 @@ requestStreamAutomaton body fragment  ws_in =
         Error -> (RSA_Error,ws_out, n_body)
         _-> (RSA_NeedsMoreData, ws_out,n_body)
       
+requestStreamAutomatonComponent:: TcpState -> IO TcpState
+requestStreamAutomatonComponent s= do 
+  maybe_parser_state <- readParserState (tape s ) 0
+  case maybe_parser_state of
+    Just parser_state ->
+      do 
+       let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
+
+       writeParserState (tape s) 0 wirthState
+       writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
+       return s
+          
+    Nothing -> do
+      
+        let uriState = UriData{buffer="",bufferLength=0,maxLength=2048} 
+          
+        let parser_state  =  ParserState{currentState = Method, currentIndex =0, 
+                                     recognizingData =RecognizingData{uriData=uriState, method = MethodData{guess = PSTAR, matchingIndex=0},httpVersion=0}}
+        let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
+        writeParserState (tape s) 0 wirthState
+        writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
+        return s 
+  
       
     
 requestRewrite :: RewriteType ->    ParserState -> [(B.ByteString, B.ByteString)] -> B.ByteString
@@ -54,5 +80,12 @@ requestRewrite RewriteMethod  pareserState rules =
 
 requestRewrite RewriteHeader  pareserState rules =
   " Via: 1.1 stm-markov-proxy\r\n\r\n"
+
+
+testMutArray :: IO()
+testMutArray = do
+  arr <- newByteArray 128
+  len <- getSizeofMutableByteArray arr
+  print len 
 
 
