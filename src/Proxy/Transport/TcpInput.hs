@@ -58,8 +58,8 @@ openResourceOnly::String -> Int -> IO TcpState
 openResourceOnly hostName port = do
   sock <- openTcpListener  hostName port
   cc <- newTVarIO 0
-  c_tape <- newByteArray  2048
-  return TcpState{socket = undefined, payload="", listeningSocket=sock, connectionLimit=2, connectionCounter =  cc, tape = c_tape }
+--  c_tape <- newByteArray  2048
+  return TcpState{socket = undefined, payload="", listeningSocket=sock, connectionLimit=2, connectionCounter =  cc }
 
 openResourceExtra::String -> Int ->(FilePath -> IO Socket)-> FilePath ->  IO TcpState
 openResourceExtra hostName port openAnotherSocekt  filePath= do
@@ -125,4 +125,5 @@ acceptTcpConnection listener = fst <$> S.accept listener
 acceptForeachAndIter  :: TcpState -> IO (Either B.ByteString TcpState)
 acceptForeachAndIter tcpState = do
      conn <- acceptTcpConnection (listeningSocket tcpState)
-     return ( Right tcpState {socket=conn})
+     c_tape <- newByteArray  2048
+     return ( Right tcpState {socket=conn,tape=c_tape})
