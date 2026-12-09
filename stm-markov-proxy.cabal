@@ -67,9 +67,10 @@ library
                       Proxy.Transport.NamedPipeOutput
                       Proxy.Transport.TcpInput
                       Proxy.Transport.UnixSocketOutput
+                      Proxy.Rewrite
 
     -- Modules included in this library but not exported.
-    other-modules: Proxy.Markov Proxy.Rewrite
+    other-modules: Proxy.Markov
 
     -- LANGUAGE extensions used by modules in this package.
     -- other-extensions:

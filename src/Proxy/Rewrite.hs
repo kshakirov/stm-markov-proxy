@@ -38,17 +38,19 @@ requestStreamAutomaton body fragment  ws_in =
         Error -> (RSA_Error,ws_out, n_body)
         _-> (RSA_NeedsMoreData, ws_out,n_body)
       
-requestStreamAutomatonComponent:: TcpState -> IO TcpState
+requestStreamAutomatonComponent:: TcpState -> IO(Either B.ByteString TcpState)
 requestStreamAutomatonComponent s= do 
   maybe_parser_state <- readParserState (tape s ) 0
+
   case maybe_parser_state of
     Just parser_state ->
       do 
        let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
-
        writeParserState (tape s) 0 wirthState
        writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
-       return s
+       saved <- readParserState (tape s) 0
+       print saved
+       return (Right s)
           
     Nothing -> do
       
@@ -56,10 +58,13 @@ requestStreamAutomatonComponent s= do
           
         let parser_state  =  ParserState{currentState = Method, currentIndex =0, 
                                      recognizingData =RecognizingData{uriData=uriState, method = MethodData{guess = PSTAR, matchingIndex=0},httpVersion=0}}
+                             
         let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
         writeParserState (tape s) 0 wirthState
         writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
-        return s 
+        saved <- readParserState (tape s) 0
+        print saved
+        return (Right s )
   
       
     
