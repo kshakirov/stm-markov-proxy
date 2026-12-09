@@ -3,7 +3,7 @@ module Main where
 
 import Proxy.Transport.TcpInput(openResource,tcpRead,closeClientResource, closeListeningResource, acceptTcpConnection, openResourceOnly, acceptForeachAndIter,TcpState(..), openResourceExtra,tcpWrite,closeAccetpResource)
 import Proxy.Transport.UnixSocketOutput (connectUnixSocket, unixSocekWrite, unixSocketRead, closeUnixSocket)
-import Proxy.Rewrite(requestStreamAutomatonComponent)
+import Proxy.Rewrite(requestStreamAutomatonComponent, requestRewriteComponent)
 import Proxy.Transport.NamedPipeOutput(namedPipeWrite)
 import Control.Monad
 import Control.Exception
@@ -77,7 +77,9 @@ main = do
   -- bracket   (openResource "" 9000) closeResource (iter (compose tcpRead  namedPipeWrite ))
         
   state <- openResourceOnly "" 9000 
-  iter  ( compose acceptForeachAndIter (\s -> forkWrapper2 s (compose (compose tcpRead requestStreamAutomatonComponent)  unixSocekWrite) (compose unixSocketRead tcpWrite) closeAccetpResource closeUnixSocket)) state 
+  iter  ( compose acceptForeachAndIter (\s -> forkWrapper2 s
+                                         (compose
+                                          (compose (compose tcpRead requestStreamAutomatonComponent)  requestRewriteComponent) unixSocekWrite) (compose unixSocketRead tcpWrite) closeAccetpResource closeUnixSocket)) state 
   closeListeningResource state 
 
   putStrLn "Hello, world!"

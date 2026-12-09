@@ -87,21 +87,18 @@ requestRewrite RewriteHeader  pareserState rules =
   " Via: 1.1 stm-markov-proxy\r\n\r\n"
 
 requestRewriteComponent :: TcpState -> IO (Either B.ByteString TcpState)
-requestRewriteComponent s =do 
-    maybe_automaton_status <- readRequestStreamAutomatonStatus (tape s ) 0
-    case maybe_automaton_status of
-      Just status->
-        case status of
-          RSA_Finished -> do
-            maybe_parser_state <- readParserState (tape s ) 0
-            case maybe_parser_state of
-              Just parser_state -> do
-                let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
-                print(r)
-                return (Right s)
-              _ ->            return (Right s)
-
-          _-> return (Right s)
+requestRewriteComponent s = do
+    maybe_parser_state <- readParserState (tape s) 0
+    case maybe_parser_state of
+      Just parser_state -> do
+        maybe_automaton_status <- readRequestStreamAutomatonStatus
+          (tape s) (parserStateSize parser_state)
+        case maybe_automaton_status of
+          Just RSA_Finished -> do
+            let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
+            print r
+            return (Right s)
+          _ -> return (Right s)
       Nothing -> return (Right s)
 
 
