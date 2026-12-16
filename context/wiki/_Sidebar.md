@@ -8,6 +8,7 @@
     - [[Java MZLS]]
     - [[ChainDB]]
 - [[Engineering Decisions / Инженерные решения|Engineering-Decisions]]
+  - [[ADR-0012 — Ring Stack Relay (Draft)|ADR-0012]]
   - [[ADR-0010 — Build the proxy|ADR-0010]]
   - [[ADR-0009 — HTTP FSM|ADR-0009]]
   - [[ADR-0007 — Markov recursion|ADR-0007]]
