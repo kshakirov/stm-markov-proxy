@@ -4,7 +4,7 @@ state: OPEN
 state_reason: 
 author: kshakirov
 created_at: 2026-11-25T17:54:28Z
-updated_at: 2026-11-25T17:54:28Z
+updated_at: 2026-12-16T16:29:22Z
 closed_at: 
 url: https://github.com/kshakirov/stm-markov-proxy/issues/12
 labels: [enhancement]
@@ -159,4 +159,10 @@ Command Serialization
 
 **Build the proxy, don't configure the proxy.**
 
+
+## Comments
+
+### kshakirov — 2026-12-16T16:29:21Z
+
+Начал RSR: добавил кассету из семи Word64 (56 байт), коды операций и стадий, буфер кассет с HOLD mask и чтение полной записи. Порядок полей выровнял; отдельно проверил чтение двух соседних кассет — адреса и поля совпали, proxy-lab собирается. Черновик ADR-0012 уже доступен в Wiki. Пока это заготовка: запись кассет, управление HOLD и исполнение READ/REPLACE ещё впереди. Следующий шаг — запись и чтение кассеты обратно.
 
