@@ -159,7 +159,10 @@ executable ruby-ffi-lab
     main-is:          RubyFFIMain.hs
     hs-source-dirs:   app
     default-language: Haskell2010
-    build-depends:    base ^>=4.18.3.0
+    build-depends:
+                      base ^>=4.18.3.0,
+                      bytestring >= 0.11.5.4,
+                      directory >= 1.3.8.5
     pkgconfig-depends: ruby-3.4
     extra-lib-dirs:   /Users/kiryloshakirov/.rvm/rubies/ruby-3.4.1/lib
 
