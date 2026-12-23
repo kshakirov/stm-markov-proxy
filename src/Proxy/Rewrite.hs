@@ -19,6 +19,16 @@ extractURI  parserState = case currentState parserState of
   Error  -> Nothing
   _ -> Nothing
 
+methodLength :: HttpMethod -> Word64
+methodLength method = case method of
+  GET    -> 3
+  PUT    -> 3
+  POST   -> 4
+  PATCH  -> 5
+  HEAD   -> 4
+  DELETE -> 6
+  PSTAR  -> 1
+
 
 
 -- extractAll:: B.ByteString -> ParserState -> Maybe [Int]
@@ -131,10 +141,13 @@ requestRewriteComponent s = do
                   Just RSA_Finished -> do
                     let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
                     print r
+                    let rd = recognizingData parser_state
+                        uri = buffer (uriData rd)
+                        httpMethod = guess (method rd)
                     rsr_new <- R.writeToRsr stack R.RsrCassette
                       { R.cmponentId = 4
-                      , R.dataLength = 13 -- this one just for the time being
-                      , R.dataOffset = 4 -- get plus space
+                      , R.dataLength = fromIntegral  (B.length uri)  -- this one just for the time being
+                      , R.dataOffset = methodLength httpMethod + 1 -- get plus space
                       , R.operation = R.o_replace
                       , R.targetOffset = fromIntegral (B.length (payload s))
                       , R.targetLength = fromIntegral (B.length r)
