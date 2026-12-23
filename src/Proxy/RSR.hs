@@ -56,7 +56,11 @@ createRSR bufSize =do
 
 readFromRsr :: RSR ->IO RsrCassette
 readFromRsr stack  = do
-  let offset = (count stack - 1)  * 7
+  readCassetteAt stack (count stack - 1)
+
+readCassetteAt :: RSR -> Int -> IO RsrCassette
+readCassetteAt stack index = do
+  let offset = index * 7
   componentId <- readByteArray (buffer stack) offset :: IO Word64
   dataLength <-  readByteArray (buffer stack) (offset + 1) :: IO Word64
   dataOffset <-  readByteArray (buffer stack) (offset + 2) :: IO Word64
@@ -71,6 +75,17 @@ readFromRsr stack  = do
                       targetOffset =targetOffset,
                       targetLength =targetLength,
                       stage =stageFromWord64 stage }
+
+readFromRsrLastByComponentId :: RSR -> Word64 -> IO (Maybe RsrCassette)
+readFromRsrLastByComponentId stack wantedId = search (count stack - 1)
+  where
+    search index
+      | index < 0 = pure Nothing
+      | otherwise = do
+          cassette <- readCassetteAt stack index
+          if cmponentId cassette == wantedId
+            then pure (Just cassette)
+            else search (index - 1)
 
 writeToRsr :: RSR -> RsrCassette -> IO RSR
 writeToRsr stack cassete  = do

@@ -2,14 +2,15 @@
 module Proxy.Rewrite where
 
 import qualified Data.ByteString as B
+import Data.Bits
 import Data.Primitive.ByteArray
 import Data.Word
 import Proxy.Types
 import Proxy.Markov
 import Proxy.Wirth
-import Proxy.Transport.TcpInput (TcpState (payload , tape))
+import Proxy.Transport.TcpInput (TcpState (payload , tape,rsr))
 import Proxy.Tape(writeParserState, readParserState, writeParserStatus, writeRequestStreamAutomatonStatus, parserStateSize, readRequestStreamAutomatonStatus)
-
+import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete)
 
 extractURI ::   ParserState -> Maybe B.ByteString
 extractURI  parserState = case currentState parserState of
@@ -39,32 +40,51 @@ requestStreamAutomaton body fragment  ws_in =
         _-> (RSA_NeedsMoreData, ws_out,n_body)
       
 requestStreamAutomatonComponent:: TcpState -> IO(Either B.ByteString TcpState)
-requestStreamAutomatonComponent s= do 
-  maybe_parser_state <- readParserState (tape s ) 0
-
-  case maybe_parser_state of
-    Just parser_state ->
-      do 
-       let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
-       writeParserState (tape s) 0 wirthState
-       writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
-       saved <- readParserState (tape s) 0
-       print saved
-       return (Right s)
-          
-    Nothing -> do
-      
-        let uriState = UriData{buffer="",bufferLength=0,maxLength=2048} 
-          
-        let parser_state  =  ParserState{currentState = Method, currentIndex =0, 
-                                     recognizingData =RecognizingData{uriData=uriState, method = MethodData{guess = PSTAR, matchingIndex=0},httpVersion=0}}
-                             
-        let (status, wirthState, acc_requestBuffer)  = requestStreamAutomaton (payload s) (payload s ) parser_state
-        writeParserState (tape s) 0 wirthState
-        writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
-        saved <- readParserState (tape s) 0
-        print saved
-        return (Right s )
+requestStreamAutomatonComponent s= do
+  let stack = rsr s
+  maybe_input <- R.readFromRsrLastByComponentId stack 1
+  case maybe_input of
+    Nothing -> pure (Right s)
+    Just input -> do
+      let fragment = B.take (fromIntegral (R.dataLength input))
+                   (B.drop (fromIntegral (R.dataOffset input)) (payload s))
+      maybe_parser_state <- readParserState (tape s) 0
+      let initialParserState =
+            let uriState = UriData{buffer="",bufferLength=0,maxLength=2048}
+            in ParserState{currentState=Method,currentIndex=0,
+                 recognizingData=RecognizingData{uriData=uriState,
+                   method=MethodData{guess=PSTAR,matchingIndex=0},httpVersion=0}}
+      let parser_state = maybe initialParserState id maybe_parser_state
+          (status, wirthState, _) = requestStreamAutomaton B.empty fragment parser_state
+      writeParserState (tape s) 0 wirthState
+      writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
+      saved <- readParserState (tape s) 0
+      print saved
+      case status of
+        RSA_Finished -> do
+          rsr_new <- R.writeToRsr stack R.RsrCassette
+            { R.cmponentId = 2
+            , R.dataLength = 0
+            , R.dataOffset = 0
+            , R.operation = R.o_read
+            , R.targetOffset = 0
+            , R.targetLength = 0
+            , R.stage = R.s_complete
+            }
+          let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .&. complement 2}
+          pure (Right s {rsr=rsr_new_new})
+        _ -> do
+          rsr_new <- R.writeToRsr stack R.RsrCassette
+            { R.cmponentId = 2
+            , R.dataLength = 0
+            , R.dataOffset = 0
+            , R.operation = R.o_read
+            , R.targetOffset = 0
+            , R.targetLength = 0
+            , R.stage = R.s_incomplete
+            }
+          let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .|. 2}
+          pure (Right s {rsr=rsr_new_new})
   
       
     

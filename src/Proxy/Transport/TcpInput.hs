@@ -24,7 +24,7 @@ import Network.Socket.ByteString (recv,sendAll)
 import qualified Data.ByteString as B
 import Data.Primitive.ByteArray
 import GHC.Exts (RealWorld)
-import Proxy.RSR(RSR(..),createRSR, readFromRsr, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete)
+import Proxy.RSR(RSR(..),createRSR, readFromRsr, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete)
 openTcpListener :: String -> Int -> IO Socket
 openTcpListener hostName portNumber = do
   let hints =
@@ -102,11 +102,11 @@ tcpRead state = do
     else
       if (holdMask stack) == 0
        then do
-        rsr_new <- writeToRsr stack RsrCassette{ cmponentId =1,  dataLength =fromIntegral (B.length chunk) , dataOffset = 0, operation =  o_read, targetOffset=0, targetLength=0,stage = s_incomplete }
+        rsr_new <- writeToRsr stack RsrCassette{ cmponentId =1,  dataLength =fromIntegral (B.length chunk) , dataOffset = 0, operation =  o_read, targetOffset=0, targetLength=0,stage = s_complete }
 
         return ( Right state {payload=chunk, rsr = rsr_new})
        else do
-        rsr_new <- writeToRsr stack RsrCassette{ cmponentId =1,  dataLength =fromIntegral (B.length chunk) , dataOffset = fromIntegral (B.length (payload state)) ,operation =  o_read, targetOffset=0, targetLength=0,stage = s_incomplete }
+        rsr_new <- writeToRsr stack RsrCassette{ cmponentId =1,  dataLength =fromIntegral (B.length chunk) , dataOffset = fromIntegral (B.length (payload state)) ,operation =  o_read, targetOffset=0, targetLength=0,stage = s_complete }
 
         return ( Right state {payload=B.concat [(payload state), chunk], rsr = rsr_new})
 
