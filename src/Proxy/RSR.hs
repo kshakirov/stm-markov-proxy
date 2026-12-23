@@ -8,9 +8,13 @@ import Data.Primitive.ByteArray
  ( MutableByteArray, getSizeofMutableByteArray, readByteArray, writeByteArray )
 import Data.Word (Word64)
 import GHC.Exts (RealWorld)
+import Data.Bits
 
 testRSR :: IO ()
 testRSR = putStrLn "Hello RSR"
+
+
+--data RSR = RSR { buffer :: MutableByteArray RealWorld, counter :: Int, heldMask :: Word64}
 
 
 newtype Operation = Operation  Word64
@@ -28,19 +32,25 @@ s_error = Stage 3
 
 data RsrCassette  =RsrCassette { cmponentId :: Word64,  dataLength :: Word64 , dataOffset :: Word64 , operation :: Operation, targetOffset :: Word64, targetLength:: Word64, stage :: Stage }
 
-data RsrStack = RsrStack {count :: Int, buffer :: MutableByteArray RealWorld, holdMask :: Word64}
+data RSR = RSR {count :: Int, buffer :: MutableByteArray RealWorld, holdMask :: Word64}
 
 
 fromWord64 :: Word64 -> Operation
 fromWord64 = Operation
 
+toWord64 :: Operation -> Word64
+toWord64 (Operation w )= w
+
 stageFromWord64 :: Word64 -> Stage
 stageFromWord64  =  Stage
 
+stageToWord64 ::   Stage -> Word64
+stageToWord64 (Stage w)  =   w
 
-readFromRsr :: RsrStack -> Int -> IO RsrCassette
-readFromRsr stack count = do
-  let offset = count * 7
+
+readFromRsr :: RSR ->IO RsrCassette
+readFromRsr stack  = do
+  let offset = (count stack - 1)  * 7
   componentId <- readByteArray (buffer stack) offset :: IO Word64
   dataLength <-  readByteArray (buffer stack) (offset + 1) :: IO Word64
   dataOffset <-  readByteArray (buffer stack) (offset + 2) :: IO Word64
@@ -55,7 +65,35 @@ readFromRsr stack count = do
                       targetOffset =targetOffset,
                       targetLength =targetLength,
                       stage =stageFromWord64 stage }
+
+writeToRsr :: RSR -> RsrCassette -> IO RSR
+writeToRsr stack cassete  = do
+  let offset = count stack * 7
+  writeByteArray (buffer stack)  offset (cmponentId cassete)
+  writeByteArray (buffer stack)  (offset + 1) (dataLength cassete)
+  writeByteArray (buffer stack)  (offset + 2) (dataOffset cassete)
+  writeByteArray (buffer stack)  (offset + 3) $ toWord64 (operation cassete)
+  writeByteArray (buffer stack)  (offset + 4) (targetOffset cassete)
+  writeByteArray (buffer stack)  (offset + 5) (targetLength cassete)
+  writeByteArray (buffer stack)  (offset + 6) $ stageToWord64 (stage cassete)
   
+  return stack {count = count stack + 1}
+
   
 
+getRSRCount :: RSR -> Int
+getRSRCount rsr = (count) rsr
 
+
+clearRSR :: RSR -> RSR
+clearRSR rsr = RSR{buffer = (buffer ) rsr, count = 0, holdMask = (holdMask) rsr}
+
+clearRSRHold :: RSR -> RSR
+clearRSRHold rsr = rsr {holdMask = 0}
+
+
+isRSRHeld :: RSR -> Bool
+isRSRHeld rsr = (holdMask) rsr > 0
+
+setRSRHeld :: RSR -> Int -> RSR
+setRSRHeld rsr componentId = rsr {holdMask= (holdMask) rsr .|. fromIntegral componentId}
