@@ -10,7 +10,7 @@ import Proxy.Markov
 import Proxy.Wirth
 import Proxy.Transport.TcpInput (TcpState (payload , tape,rsr))
 import Proxy.Tape(writeParserState, readParserState, writeParserStatus, writeRequestStreamAutomatonStatus, parserStateSize, readRequestStreamAutomatonStatus)
-import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete)
+import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, o_replace)
 
 extractURI ::   ParserState -> Maybe B.ByteString
 extractURI  parserState = case currentState parserState of
@@ -127,7 +127,16 @@ requestRewriteComponent s = do
              Just RSA_Finished -> do
                let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
                print r
-               return (Right s)
+               rsr_new <- R.writeToRsr stack R.RsrCassette
+                { R.cmponentId = 4
+                , R.dataLength = 13 -- this one just for the time being
+                , R.dataOffset = 4 -- get plus space
+                , R.operation = R.o_replace
+                , R.targetOffset =  fromIntegral (B.length (payload s) )
+                , R.targetLength = fromIntegral (B.length r )
+                , R.stage = R.s_complete
+                }
+               return (Right s {rsr = rsr_new, payload = B.concat [payload s, r]})
              _ -> return (Right s)
          Nothing -> return (Right s)
 
