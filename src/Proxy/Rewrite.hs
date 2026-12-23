@@ -112,33 +112,37 @@ requestRewrite RewriteHeader  pareserState rules =
 
 requestRewriteComponent :: TcpState -> IO (Either B.ByteString TcpState)
 requestRewriteComponent s = do
-    let stack = rsr s 
-    maybe_input <- R.readFromRsrLastByComponentId stack 2
-    case maybe_input of 
-     Just cassette |
-       R.stage cassette == R.s_incomplete ->  return (Right s)
-     _ -> do
-       maybe_parser_state <- readParserState (tape s) 0
-       case maybe_parser_state of
-         Just parser_state -> do
-           maybe_automaton_status <- readRequestStreamAutomatonStatus
-             (tape s) (parserStateSize parser_state)
-           case maybe_automaton_status of
-             Just RSA_Finished -> do
-               let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
-               print r
-               rsr_new <- R.writeToRsr stack R.RsrCassette
-                { R.cmponentId = 4
-                , R.dataLength = 13 -- this one just for the time being
-                , R.dataOffset = 4 -- get plus space
-                , R.operation = R.o_replace
-                , R.targetOffset =  fromIntegral (B.length (payload s) )
-                , R.targetLength = fromIntegral (B.length r )
-                , R.stage = R.s_complete
-                }
-               return (Right s {rsr = rsr_new, payload = B.concat [payload s, r]})
-             _ -> return (Right s)
-         Nothing -> return (Right s)
+    let stack = rsr s
+    maybe_markov <- R.readFromRsrLastByComponentId stack 4
+    case maybe_markov of
+      Just _ -> return (Right s)
+      _ -> do
+        maybe_input <- R.readFromRsrLastByComponentId stack 2
+        case maybe_input of
+          Just cassette
+            | R.stage cassette == R.s_incomplete -> return (Right s)
+          _ -> do
+            maybe_parser_state <- readParserState (tape s) 0
+            case maybe_parser_state of
+              Just parser_state -> do
+                maybe_automaton_status <- readRequestStreamAutomatonStatus
+                  (tape s) (parserStateSize parser_state)
+                case maybe_automaton_status of
+                  Just RSA_Finished -> do
+                    let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
+                    print r
+                    rsr_new <- R.writeToRsr stack R.RsrCassette
+                      { R.cmponentId = 4
+                      , R.dataLength = 13 -- this one just for the time being
+                      , R.dataOffset = 4 -- get plus space
+                      , R.operation = R.o_replace
+                      , R.targetOffset = fromIntegral (B.length (payload s))
+                      , R.targetLength = fromIntegral (B.length r)
+                      , R.stage = R.s_complete
+                      }
+                    return (Right s {rsr = rsr_new, payload = B.concat [payload s, r]})
+                  _ -> return (Right s)
+              Nothing -> return (Right s)
 
 
 testMutArray :: IO()
