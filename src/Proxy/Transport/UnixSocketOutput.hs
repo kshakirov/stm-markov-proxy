@@ -15,6 +15,7 @@ import qualified Network.Socket as S
 import qualified Network.Socket.ByteString as SB
 import Proxy.Transport.TcpInput (TcpState(..))
 
+import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, s_error, o_replace)
 
 
 
@@ -33,8 +34,13 @@ sendUnixChunk = SB.sendAll
 
 unixSocekWrite:: TcpState -> IO (Either B.ByteString TcpState)
 unixSocekWrite state  = do
-  SB.sendAll (unixSocket state) (payload state)
-  return (Right state )
+  let stack = rsr state
+
+  if R.holdMask stack >  0
+    then  return (Right state)
+    else  do 
+      SB.sendAll (unixSocket state) (payload state)
+      return (Right state )
   
 
 unixSocketOutput :: FilePath -> B.ByteString -> IO()

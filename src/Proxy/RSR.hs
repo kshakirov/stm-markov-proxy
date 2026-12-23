@@ -119,3 +119,57 @@ isRSRHeld rsr = (holdMask) rsr > 0
 
 setRSRHeld :: RSR -> Int -> RSR
 setRSRHeld rsr componentId = rsr {holdMask= (holdMask) rsr .|. fromIntegral componentId}
+
+
+
+resolveRanges :: RSR -> Int -> ([(Word64, Word64)], [(Word64, Word64, Word64, Word64)]) -> IO ([(Word64, Word64)], [(Word64, Word64, Word64, Word64)])
+resolveRanges rsr left (rd, rp)
+  | left >= count rsr = pure (rd, rp)
+  | otherwise = do
+      cassette <- readCassetteAt rsr left
+      case operation cassette of
+        Operation 1
+          | dataLength cassette > 0 ->
+              resolveRanges rsr (left + 1)
+                (rd ++ [(dataOffset cassette, dataLength cassette)], rp)
+        Operation 2 ->
+          resolveRanges rsr (left + 1)
+            (rd, rp ++ [(dataLength cassette, dataOffset cassette,
+                         targetLength cassette, targetOffset cassette)])
+        _ -> resolveRanges rsr (left + 1) (rd, rp)
+
+resolveSendRanges :: [(Word64, Word64)] -> [(Word64, Word64, Word64, Word64)] -> [(Word64, Word64)]
+resolveSendRanges reads replaces = reverse (goReads reads markedReplaces [])
+  where
+    markedReplaces = [(sourceOffset, sourceLength, targetOffset, targetLength, False)
+                     | (sourceLength, sourceOffset, targetLength, targetOffset) <- replaces]
+
+    goReads [] _ result = result
+    goReads ((readOffset, readLength):rest) pending result =
+      let (nextReplaces, nextResult) =
+            goRange readOffset (readOffset + readLength) pending result
+      in goReads rest nextReplaces nextResult
+
+    goRange start end [] result =
+      ([], prependRange start (end - start) result)
+    goRange start end pending@((sourceOffset, sourceLength, targetOffset, targetLength, targetAdded):rest) result
+      | sourceEnd <= start =
+          goRange start end rest result
+      | sourceOffset >= end =
+          (pending, prependRange start (end - start) result)
+      | otherwise =
+          let withPrefix = if start < sourceOffset
+                             then prependRange start (sourceOffset - start) result
+                             else result
+              withTarget = if targetAdded
+                             then withPrefix
+                             else prependRange targetOffset targetLength withPrefix
+              afterReplacement = max start sourceEnd
+          in if sourceEnd >= end
+               then ((sourceOffset, sourceLength, targetOffset, targetLength, True) : rest, withTarget)
+               else goRange afterReplacement end rest withTarget
+      where
+        sourceEnd = sourceOffset + sourceLength
+
+    prependRange _ 0 result = result
+    prependRange offset len result = (offset, len) : result
