@@ -10,7 +10,7 @@ import Proxy.Markov
 import Proxy.Wirth
 import Proxy.Transport.TcpInput (TcpState (payload , tape,rsr))
 import Proxy.Tape(writeParserState, readParserState, writeParserStatus, writeRequestStreamAutomatonStatus, parserStateSize, readRequestStreamAutomatonStatus)
-import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, o_replace)
+import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, s_error, o_replace)
 
 extractURI ::   ParserState -> Maybe B.ByteString
 extractURI  parserState = case currentState parserState of
@@ -84,6 +84,18 @@ requestStreamAutomatonComponent s= do
                 , R.targetOffset = 0
                 , R.targetLength = 0
                 , R.stage = R.s_complete
+                }
+              let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .&. complement 2}
+              pure (Right s {rsr=rsr_new_new})
+            RSA_Error -> do
+              rsr_new <- R.writeToRsr stack R.RsrCassette
+                { R.cmponentId = 2
+                , R.dataLength = 0
+                , R.dataOffset = 0
+                , R.operation = R.o_read
+                , R.targetOffset = 0
+                , R.targetLength = 0
+                , R.stage = R.s_error
                 }
               let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .&. complement 2}
               pure (Right s {rsr=rsr_new_new})
