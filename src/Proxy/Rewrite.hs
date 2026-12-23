@@ -112,18 +112,24 @@ requestRewrite RewriteHeader  pareserState rules =
 
 requestRewriteComponent :: TcpState -> IO (Either B.ByteString TcpState)
 requestRewriteComponent s = do
-    maybe_parser_state <- readParserState (tape s) 0
-    case maybe_parser_state of
-      Just parser_state -> do
-        maybe_automaton_status <- readRequestStreamAutomatonStatus
-          (tape s) (parserStateSize parser_state)
-        case maybe_automaton_status of
-          Just RSA_Finished -> do
-            let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
-            print r
-            return (Right s)
-          _ -> return (Right s)
-      Nothing -> return (Right s)
+    let stack = rsr s 
+    maybe_input <- R.readFromRsrLastByComponentId stack 2
+    case maybe_input of 
+     Just cassette |
+       R.stage cassette == R.s_incomplete ->  return (Right s)
+     _ -> do
+       maybe_parser_state <- readParserState (tape s) 0
+       case maybe_parser_state of
+         Just parser_state -> do
+           maybe_automaton_status <- readRequestStreamAutomatonStatus
+             (tape s) (parserStateSize parser_state)
+           case maybe_automaton_status of
+             Just RSA_Finished -> do
+               let r = requestRewrite RewriteUrl parser_state [("v1","BB")]
+               print r
+               return (Right s)
+             _ -> return (Right s)
+         Nothing -> return (Right s)
 
 
 testMutArray :: IO()

@@ -24,6 +24,7 @@ o_read = Operation 1
 o_replace = Operation 2
 
 newtype Stage = Stage Word64
+  deriving (Eq)
 
 s_complete, s_incomplete, s_error :: Stage
 s_complete = Stage 1
