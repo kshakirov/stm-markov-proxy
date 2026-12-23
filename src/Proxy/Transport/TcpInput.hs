@@ -24,7 +24,7 @@ import Network.Socket.ByteString (recv,sendAll)
 import qualified Data.ByteString as B
 import Data.Primitive.ByteArray
 import GHC.Exts (RealWorld)
-
+import Proxy.RSR(RSR,createRSR)
 openTcpListener :: String -> Int -> IO Socket
 openTcpListener hostName portNumber = do
   let hints =
@@ -49,7 +49,8 @@ data TcpState = TcpState{
   payload :: B.ByteString,
   connectionLimit :: Int,
   connectionCounter :: TVar Int,
-  tape :: MutableByteArray RealWorld
+  tape :: MutableByteArray RealWorld,
+  rsr :: RSR
   
   }
 
@@ -59,6 +60,7 @@ openResourceOnly hostName port = do
   sock <- openTcpListener  hostName port
   cc <- newTVarIO 0
 --  c_tape <- newByteArray  2048
+
   return TcpState{socket = undefined, payload="", listeningSocket=sock, connectionLimit=2, connectionCounter =  cc }
 
 openResourceExtra::String -> Int ->(FilePath -> IO Socket)-> FilePath ->  IO TcpState
@@ -126,4 +128,5 @@ acceptForeachAndIter  :: TcpState -> IO (Either B.ByteString TcpState)
 acceptForeachAndIter tcpState = do
      conn <- acceptTcpConnection (listeningSocket tcpState)
      c_tape <- newByteArray  2048
-     return ( Right tcpState {socket=conn,tape=c_tape})
+     stack <- createRSR 128
+     return ( Right tcpState {socket=conn,tape=c_tape , rsr = stack})

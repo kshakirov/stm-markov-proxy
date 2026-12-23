@@ -5,7 +5,7 @@ module Proxy.RSR where
 -- import qualified Data.ByteString.Internal as BI
 -- import Data.Int (Int64)
 import Data.Primitive.ByteArray
- ( MutableByteArray, getSizeofMutableByteArray, readByteArray, writeByteArray )
+ ( MutableByteArray, getSizeofMutableByteArray, readByteArray, writeByteArray, newByteArray )
 import Data.Word (Word64)
 import GHC.Exts (RealWorld)
 import Data.Bits
@@ -46,6 +46,12 @@ stageFromWord64  =  Stage
 
 stageToWord64 ::   Stage -> Word64
 stageToWord64 (Stage w)  =   w
+
+createRSR :: Int -> IO RSR
+createRSR bufSize =do 
+  buf <- newByteArray (bufSize * 56)
+  return RSR{count =0 ,buffer  = buf , holdMask=0}
+
 
 
 readFromRsr :: RSR ->IO RsrCassette
