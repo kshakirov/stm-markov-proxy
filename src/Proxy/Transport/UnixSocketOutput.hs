@@ -15,7 +15,7 @@ import qualified Network.Socket as S
 import qualified Network.Socket.ByteString as SB
 import Proxy.Transport.TcpInput (TcpState(..))
 
-import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, s_error, o_replace)
+import qualified Proxy.RSR as R (RSR(..),createRSR, readFromRsr, readFromRsrLastByComponentId, writeToRsr, resolveRanges, resolveSendRanges, RsrCassette(..), Operation(..), Stage(..),stageFromWord64, stageToWord64, toWord64,fromWord64, o_read, s_incomplete, s_complete, s_error, o_replace)
 
 
 
@@ -38,8 +38,13 @@ unixSocekWrite state  = do
 
   if R.holdMask stack >  0
     then  return (Right state)
-    else  do 
-      SB.sendAll (unixSocket state) (payload state)
+    else do
+      (reads, replaces) <- R.resolveRanges stack 0 ([], [])
+      let ranges = R.resolveSendRanges reads replaces
+      mapM_ (\(offset, len) ->
+        SB.sendAll (unixSocket state)
+          (B.take (fromIntegral len) (B.drop (fromIntegral offset) (payload state)))
+        ) ranges
       return (Right state )
   
 
