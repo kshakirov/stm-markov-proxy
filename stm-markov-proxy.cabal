@@ -154,6 +154,15 @@ executable proxy-lab
                   primitive >=0.9.1.0,
                   stm-markov-proxy
 
+executable ruby-ffi-lab
+    import:           warnings
+    main-is:          RubyFFIMain.hs
+    hs-source-dirs:   app
+    default-language: Haskell2010
+    build-depends:    base ^>=4.18.3.0
+    pkgconfig-depends: ruby-3.4
+    extra-lib-dirs:   /Users/kiryloshakirov/.rvm/rubies/ruby-3.4.1/lib
+
 test-suite stm-markov-proxy-test
     -- Import common warning flags.
     import:           warnings

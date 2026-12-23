@@ -10,6 +10,7 @@ unixSocketRead,
 
 import Control.Exception (onException)
 import qualified Data.ByteString as B
+import qualified Data.ByteString.Char8 as BC
 import Network.Socket (Socket)
 import qualified Network.Socket as S
 import qualified Network.Socket.ByteString as SB
@@ -41,10 +42,12 @@ unixSocekWrite state  = do
     else do
       (reads, replaces) <- R.resolveRanges stack 0 ([], [])
       let ranges = R.resolveSendRanges reads replaces
-      mapM_ (\(offset, len) ->
-        SB.sendAll (unixSocket state)
-          (B.take (fromIntegral len) (B.drop (fromIntegral offset) (payload state)))
-        ) ranges
+          chunks = map (\(offset, len) ->
+            B.take (fromIntegral len) (B.drop (fromIntegral offset) (payload state))) ranges
+      putStrLn "RSR bytes to Unix backend:"
+      BC.putStr (B.concat chunks)
+      putStrLn ""
+      mapM_ (SB.sendAll (unixSocket state)) chunks
       return (Right state )
   
 
