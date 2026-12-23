@@ -8,6 +8,7 @@ superseded не приписываем без отдельного принят�
 
 | ADR | Предмет |
 |---|---|
+| [[ADR-0013]] | Embedded Ruby Runtime — Proposed; FFI smoke test completed |
 | [[ADR-0012]] | Ring Stack Relay — Draft |
 | [[ADR-0010]] | Build the proxy |
 | [[ADR-0009]] | Побайтовый HTTP FSM и координаты URI |
