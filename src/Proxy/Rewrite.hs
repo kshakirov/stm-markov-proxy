@@ -49,42 +49,46 @@ requestStreamAutomatonComponent s= do
       let fragment = B.take (fromIntegral (R.dataLength input))
                    (B.drop (fromIntegral (R.dataOffset input)) (payload s))
       maybe_parser_state <- readParserState (tape s) 0
-      let initialParserState =
-            let uriState = UriData{buffer="",bufferLength=0,maxLength=2048}
-            in ParserState{currentState=Method,currentIndex=0,
-                 recognizingData=RecognizingData{uriData=uriState,
-                   method=MethodData{guess=PSTAR,matchingIndex=0},httpVersion=0}}
-      let parser_state = maybe initialParserState id maybe_parser_state
-          (status, wirthState, _) = requestStreamAutomaton B.empty fragment parser_state
-      writeParserState (tape s) 0 wirthState
-      writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
-      saved <- readParserState (tape s) 0
-      print saved
-      case status of
-        RSA_Finished -> do
-          rsr_new <- R.writeToRsr stack R.RsrCassette
-            { R.cmponentId = 2
-            , R.dataLength = 0
-            , R.dataOffset = 0
-            , R.operation = R.o_read
-            , R.targetOffset = 0
-            , R.targetLength = 0
-            , R.stage = R.s_complete
-            }
-          let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .&. complement 2}
-          pure (Right s {rsr=rsr_new_new})
+      case maybe_parser_state of
+        Just parserState
+          | currentState parserState == Success -> pure (Right s)
         _ -> do
-          rsr_new <- R.writeToRsr stack R.RsrCassette
-            { R.cmponentId = 2
-            , R.dataLength = 0
-            , R.dataOffset = 0
-            , R.operation = R.o_read
-            , R.targetOffset = 0
-            , R.targetLength = 0
-            , R.stage = R.s_incomplete
-            }
-          let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .|. 2}
-          pure (Right s {rsr=rsr_new_new})
+          let initialParserState =
+                let uriState = UriData{buffer="",bufferLength=0,maxLength=2048}
+                in ParserState{currentState=Method,currentIndex=0,
+                     recognizingData=RecognizingData{uriData=uriState,
+                       method=MethodData{guess=PSTAR,matchingIndex=0},httpVersion=0}}
+              parser_state = maybe initialParserState id maybe_parser_state
+              (status, wirthState, _) = requestStreamAutomaton B.empty fragment parser_state
+          writeParserState (tape s) 0 wirthState
+          writeRequestStreamAutomatonStatus (tape s) (parserStateSize wirthState) status
+          saved <- readParserState (tape s) 0
+          print saved
+          case status of
+            RSA_Finished -> do
+              rsr_new <- R.writeToRsr stack R.RsrCassette
+                { R.cmponentId = 2
+                , R.dataLength = 0
+                , R.dataOffset = 0
+                , R.operation = R.o_read
+                , R.targetOffset = 0
+                , R.targetLength = 0
+                , R.stage = R.s_complete
+                }
+              let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .&. complement 2}
+              pure (Right s {rsr=rsr_new_new})
+            _ -> do
+              rsr_new <- R.writeToRsr stack R.RsrCassette
+                { R.cmponentId = 2
+                , R.dataLength = 0
+                , R.dataOffset = 0
+                , R.operation = R.o_read
+                , R.targetOffset = 0
+                , R.targetLength = 0
+                , R.stage = R.s_incomplete
+                }
+              let rsr_new_new = rsr_new {R.holdMask=R.holdMask rsr_new .|. 2}
+              pure (Right s {rsr=rsr_new_new})
   
       
     
